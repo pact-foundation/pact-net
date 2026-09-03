@@ -9,11 +9,7 @@
           "AsyncAPI": {
             "operationId": "someTestEvent"
           }
-        },
-        "testCommentKey": "testCommentValue",
-        "text": [
-          "This interaction is documented in AsyncAPI spec"
-        ]
+        }
       },
       "contents": {
         "content": {
