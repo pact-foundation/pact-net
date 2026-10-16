@@ -121,7 +121,8 @@
             {
               "date": "2023-06-29T12:13:14.0000000+01:00",
               "id": 2,
-              "status": "Pending"
+              "shippedDate": "2023-06-30T12:13:14.0000000+01:00",
+              "status": "Shipped"
             }
           ],
           "contentType": "application/json",
@@ -187,6 +188,15 @@
                           "matchers": [
                             {
                               "match": "integer"
+                            }
+                          ]
+                        },
+                        "$.shippedDate": {
+                          "combine": "AND",
+                          "matchers": [
+                            {
+                              "match": "regex",
+                              "regex": "\\d\\d\\d\\d-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?[+-]\\d\\d:\\d\\d"
                             }
                           ]
                         },
