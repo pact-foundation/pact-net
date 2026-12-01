@@ -2,7 +2,7 @@
 using System.Runtime.InteropServices;
 using PactNet.Interop;
 
-namespace PactNet.Drivers
+namespace PactNet.Drivers.Message
 {
     /// <summary>
     /// Driver for asynchronous message interactions
@@ -69,6 +69,7 @@ namespace PactNet.Drivers
         {
             IntPtr pointer = NativeInterop.MessageReify(this.interaction);
             string body = Marshal.PtrToStringAnsi(pointer);
+            NativeInterop.FreeString(pointer);
             return body;
         }
     }
