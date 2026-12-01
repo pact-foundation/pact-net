@@ -212,6 +212,18 @@ public class SomethingApiTests : IClassFixture<SomethingApiFixture>
 }
 ```
 
+When fetching pacts from a broker, verification fails by default if no pacts are found. To allow
+an empty result, configure the broker source with `NoPactsIsError(false)`:
+
+```csharp
+pactVerifier
+    .WithHttpEndpoint(fixture.ServerUri)
+    .WithPactBrokerSource(new Uri("https://broker.example.org"), options => options.NoPactsIsError(false))
+    .Verify();
+```
+
+Other broker errors can still cause verification to fail.
+
 **IMPORTANT**: You can't use the [`Microsoft.AspNetCore.Mvc.Testing`](https://www.nuget.org/packages/Microsoft.AspNetCore.Mvc.Testing)
 library to host your API for provider tests. If your tests are using `TestServer` or `WebApplicationFactory` then these are running
 the API with a special in-memory test server instead of running on a real TCP socket. This means the Rust internals can't call the

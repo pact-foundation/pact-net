@@ -211,7 +211,12 @@ namespace PactNet.Verifier
         /// <param name="isError">return error or not</param>
         public void SetNoPactsIsError(bool isError)
         {
-            NativeInterop.VerifierSetNoPactsIsError(this.handle, isError);
+            int result = NativeInterop.VerifierSetNoPactsIsError(this.handle, ToSafeByte(isError));
+
+            if (result != 0)
+            {
+                throw new PactFailureException($"Unable to configure no-pacts error handling: {result}");
+            }
         }
 
         /// <summary>
