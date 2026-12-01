@@ -176,7 +176,7 @@ namespace PactNet.Tests.Drivers
 
             try
             {
-                IMessagePactDriver pact = driver.NewMessagePact("NativeDriverTests-Consumer-V4",
+                IMessagePactDriver pact = driver.NewMessagePact("NativeDriverTests-Consumer-V4-AsyncAPI",
                                                                 "NativeDriverTests-Producer",
                                                                 PactSpecification.V4);
 
@@ -184,7 +184,7 @@ namespace PactNet.Tests.Drivers
 
                 interaction.ExpectsToReceive("message with AsyncAPI reference");
                 interaction.WithMetadata("foo", "bar");
-                interaction.WithComment("references", @"{""AsyncAPI"":{""operationId"":""sendTestMessage""}}");
+                interaction.AddReference("AsyncAPI", "operationId", "sendTestMessage");
                 interaction.WithContents("application/json", @"{""foo"":42}", 0);
 
                 string reified = interaction.Reify();
@@ -197,7 +197,7 @@ namespace PactNet.Tests.Drivers
                 this.WriteDriverLogs(driver);
             }
 
-            var file = new FileInfo("NativeDriverTests-Consumer-V4-NativeDriverTests-Producer.json");
+            var file = new FileInfo("NativeDriverTests-Consumer-V4-AsyncAPI-NativeDriverTests-Producer.json");
             file.Exists.Should().BeTrue();
 
             string pactContents = File.ReadAllText(file.FullName).TrimEnd();

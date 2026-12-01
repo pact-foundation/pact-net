@@ -106,9 +106,6 @@ namespace PactNet.Interop
         [DllImport(DllName, EntryPoint = "pactffi_sync_message_match_response_contents")]
         public static extern IntPtr SyncMessageMatchResponseContents(InteractionHandle message, UIntPtr index, string contentType, string contents);
 
-        [DllImport(DllName, EntryPoint = "pactffi_set_comment")]
-        public static extern void SetComment(InteractionHandle interaction, string key, string value);
-
         #endregion Messaging Interop Support
 
         #region Verifier Support
