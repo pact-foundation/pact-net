@@ -60,7 +60,7 @@ namespace PactNet.Tests.Verifier.Messaging
         [Fact]
         public async Task HandleMessage_LocalhostHost_IsAccepted()
         {
-            var localhostClient = new HttpClient
+            using var localhostClient = new HttpClient
             {
                 BaseAddress = new UriBuilder(this.client.BaseAddress) { Host = "localhost" }.Uri
             };
@@ -68,6 +68,40 @@ namespace PactNet.Tests.Verifier.Messaging
             HttpResponseMessage response = await localhostClient.DeleteAsync(string.Empty);
 
             response.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
+        }
+
+        [Fact]
+        public async Task Start_WithLocalhost_AcceptsRequests()
+        {
+            using var localhostProvider = new MessagingProvider(new PactVerifierConfig
+            {
+                MessageProviderHost = "localhost"
+            }, this.mockScenarios.Object);
+            Uri uri = localhostProvider.Start(Settings);
+            using var handler = new HttpClientHandler { UseProxy = false };
+            using var localhostClient = new HttpClient(handler) { BaseAddress = uri };
+
+            HttpResponseMessage response = await localhostClient.DeleteAsync(string.Empty);
+
+            uri.Host.Should().Be("localhost");
+            response.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("0.0.0.0")]
+        [InlineData("192.0.2.1")]
+        [InlineData("::1")]
+        public void Start_WithInvalidHost_Throws(string address)
+        {
+            using var invalidProvider = new MessagingProvider(new PactVerifierConfig
+            {
+                MessageProviderHost = address
+            }, this.mockScenarios.Object);
+
+            Action start = () => invalidProvider.Start(Settings);
+
+            start.Should().Throw<ArgumentException>();
         }
 
         [Fact]

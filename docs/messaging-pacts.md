@@ -153,3 +153,23 @@ public class StockEventGeneratorTests : IDisposable
     }
 }
 ```
+
+Troubleshooting
+--------------
+
+The internal messaging provider uses IPv4 loopback (`127.0.0.1`) by default.
+In an IPv6-only environment where `localhost` resolves to IPv6 loopback,
+configure it when creating the verifier:
+
+```csharp
+var verifier = new PactVerifier("Stock Event Producer", new PactVerifierConfig
+{
+    MessageProviderHost = "localhost"
+});
+```
+
+Only `127.0.0.1` and `localhost` are supported. IPv6 literals are not supported
+by `HttpListener` on Unix. When verifying HTTP and messages together, the native
+verifier uses the HTTP endpoint's host for message requests as well. Use
+`localhost` or the configured loopback address for the HTTP endpoint; with
+`MessageProviderHost = "localhost"`, use `localhost` for the HTTP endpoint too.

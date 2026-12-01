@@ -57,6 +57,12 @@ namespace PactNet.Verifier.Messaging
         public Uri Start(JsonSerializerOptions settings)
         {
             Guard.NotNull(settings, nameof(settings));
+            if (!string.Equals(this.config.MessageProviderHost, "127.0.0.1", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(this.config.MessageProviderHost, "localhost", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException("The messaging provider host must be 127.0.0.1 or localhost", nameof(this.config.MessageProviderHost));
+            }
+
             this.defaultSettings = settings;
 
             while (true)
@@ -66,13 +72,16 @@ namespace PactNet.Verifier.Messaging
                 try
                 {
                     int port = FindUnusedPort();
-                    uri = new Uri($"http://127.0.0.1:{port}/pact-messages/");
+                    uri = new UriBuilder("http", this.config.MessageProviderHost, port, "/pact-messages/").Uri;
 
                     this.config.WriteLine($"Starting messaging provider at {uri}");
 
                     this.server = new HttpListener();
                     this.server.Prefixes.Add(uri.AbsoluteUri);
-                    this.server.Prefixes.Add($"http://localhost:{port}/pact-messages/");
+                    if (uri.Host != "localhost")
+                    {
+                        this.server.Prefixes.Add($"http://localhost:{port}/pact-messages/");
+                    }
                     this.server.Start();
                 }
                 catch (HttpListenerException e) when (e.Message == "Address already in use")
