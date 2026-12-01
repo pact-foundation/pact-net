@@ -46,8 +46,8 @@
   ],
   "metadata": {
     "pactRust": {
-      "ffi": "0.5.12",
-      "models": "1.3.17"
+      "ffi": "0.5.13",
+      "models": "1.3.18"
     },
     "pactSpecification": {
       "version": "3.0.0"
