@@ -19,11 +19,12 @@ namespace PactNet.Drivers.Message
         void WithMetadata(string key, string value);
 
         /// <summary>
-        /// Add a comment with a key-value pair to the interaction
+        /// Add a reference to an external resource, e.g. an AsyncAPI operation, to the interaction
         /// </summary>
-        /// <param name="key">the comment key</param>
-        /// <param name="value">the comment value</param>
-        void WithComment(string key, string value);
+        /// <param name="group">Reference group, e.g. the name of the external specification</param>
+        /// <param name="name">Reference name, e.g. operationId</param>
+        /// <param name="value">Reference value</param>
+        void AddReference(string group, string name, string value);
 
         /// <summary>
         /// Set the contents of the message

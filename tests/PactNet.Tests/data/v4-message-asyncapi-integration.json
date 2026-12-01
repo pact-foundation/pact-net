@@ -1,6 +1,6 @@
 {
   "consumer": {
-    "name": "NativeDriverTests-Consumer-V4"
+    "name": "NativeDriverTests-Consumer-V4-AsyncAPI"
   },
   "interactions": [
     {
@@ -28,8 +28,8 @@
   ],
   "metadata": {
     "pactRust": {
-      "ffi": "0.4.27",
-      "models": "1.2.8"
+      "ffi": "0.5.13",
+      "models": "1.3.18"
     },
     "pactSpecification": {
       "version": "4.0"

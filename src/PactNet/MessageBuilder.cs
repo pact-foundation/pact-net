@@ -14,7 +14,6 @@ namespace PactNet
         private readonly IMessageInteractionDriver driver;
         private readonly PactConfig config;
         private readonly PactSpecification version;
-        private readonly Dictionary<string, Dictionary<string, string>> references = new();
 
         /// <summary>
         /// Initialises a new instance of the <see cref="MessagePactBuilder"/> class.
@@ -137,16 +136,7 @@ namespace PactNet
         /// </remarks>
         internal MessageBuilder WithReference(string group, string name, string value)
         {
-            if (!this.references.ContainsKey(group))
-            {
-                this.references[group] = new Dictionary<string, string>();
-            }
-
-            this.references[group][name] = value;
-
-            // Serialize all accumulated references and update the comment
-            string referencesJson = JsonSerializer.Serialize(this.references);
-            this.driver.WithComment("references", referencesJson);
+            this.driver.AddReference(group, name, value);
 
             return this;
         }

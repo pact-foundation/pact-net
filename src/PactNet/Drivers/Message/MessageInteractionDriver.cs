@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using PactNet.Interop;
 
 namespace PactNet.Drivers.Message
@@ -53,12 +54,16 @@ namespace PactNet.Drivers.Message
             => NativeInterop.MessageWithMetadata(this.interaction, key, value);
 
         /// <summary>
-        /// Add a comment with a key-value pair to the interaction
+        /// Add a reference to an external resource, e.g. an AsyncAPI operation, to the interaction
         /// </summary>
-        /// <param name="key">the comment key</param>
-        /// <param name="value">the comment value</param>
-        public void WithComment(string key, string value)
-            => NativeInterop.SetComment(this.interaction, key, value);
+        /// <param name="group">Reference group, e.g. the name of the external specification</param>
+        /// <param name="name">Reference name, e.g. operationId</param>
+        /// <param name="value">Reference value</param>
+        /// <remarks>
+        /// The FFI parses the value as JSON, so it is encoded to preserve string values such as "123".
+        /// </remarks>
+        public void AddReference(string group, string name, string value)
+            => NativeInterop.AddInteractionReference(this.interaction, group, name, JsonSerializer.Serialize(value)).CheckInteropSuccess();
 
         /// <summary>
         /// Set the contents of the message

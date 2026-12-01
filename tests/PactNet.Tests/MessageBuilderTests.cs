@@ -67,7 +67,7 @@ namespace PactNet.Tests
         }
 
         [Fact]
-        public void WithReference_WhenCalled_AddsReference()
+        public void WithReference_WhenCalled_AddsReferenceToDriver()
         {
             var expectedGroup = "AsyncAPI";
             var expectedName = "operationId";
@@ -75,34 +75,18 @@ namespace PactNet.Tests
 
             this.builder.WithReference(expectedGroup, expectedName, expectedValue);
 
-            this.mockDriver.Verify(s => s.WithComment(
-                "references",
-                It.Is<string>(json =>
-                    json.Contains("AsyncAPI") &&
-                    json.Contains("operationId") &&
-                    json.Contains(expectedValue)
-                )
-            ));
+            this.mockDriver.Verify(s => s.AddReference(expectedGroup, expectedName, expectedValue));
         }
 
         [Fact]
-        public void WithReference_CalledMultipleTimes_AccumulatesReferences()
+        public void WithReference_CalledMultipleTimes_AddsEachReferenceToDriver()
         {
             this.builder
                 .WithReference("AsyncAPI", "operationId", "sendMessage")
                 .WithReference("AsyncAPI", "channel", "orders/created");
 
-            // Verify last call contains both references
-            this.mockDriver.Verify(s => s.WithComment(
-                "references",
-                It.Is<string>(json =>
-                    json.Contains("AsyncAPI") &&
-                    json.Contains("operationId") &&
-                    json.Contains("channel") &&
-                    json.Contains("sendMessage") &&
-                    json.Contains("orders/created")
-                )
-            ), Times.AtLeastOnce);
+            this.mockDriver.Verify(s => s.AddReference("AsyncAPI", "operationId", "sendMessage"));
+            this.mockDriver.Verify(s => s.AddReference("AsyncAPI", "channel", "orders/created"));
         }
 
         [Fact]
