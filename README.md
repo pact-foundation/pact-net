@@ -226,29 +226,35 @@ For writing messaging pacts instead of requests/response pacts, see the [messagi
 
 ![----------](https://raw.githubusercontent.com/pactumjs/pactum/master/assets/rainbow.png)
 
+### Plugin Interactions
+
+For protocols handled by a Pact plugin, such as gRPC, see the [plugin interactions guide](docs/plugin-interactions.md).
+
+![----------](https://raw.githubusercontent.com/pactumjs/pactum/master/assets/rainbow.png)
+
 ## Compatibility
 
 ### Operating System
 
 Due to using a shared native library instead of C# for the main Pact logic only certain OSs are supported:
 
-| OS           | Arch        | Support                                                            |
-| ------------ | ----------- | -------------------------------------------------------------------|
-| Windows      | x86         | ❌ No                                                              |
-| Windows      | x64         | ✔️ Yes                                                             |
-| Linux (libc) | ARM         | ❌ No                                                              |
-| Linux (libc) | x86         | ❌ No                                                              |
-| Linux (libc) | x64         | ✔️ Yes                                                             |
-| Linux (musl) | Any         | ❌ [No](https://github.com/pact-foundation/pact-net/issues/374)    |
-| OSX          | x64         | ✔️ Yes                                                             |
-| OSX          | ARM (M1/M2) | ✔️ Yes                                                             |
+| OS           | Arch         | Support                                                            |
+| ------------ | ------------ | -------------------------------------------------------------------|
+| Windows      | x86          | ❌ No                                                              |
+| Windows      | x64          | ✔️ Yes                                                             |
+| Linux (libc) | ARM64        | ✔️ Yes                                                              |
+| Linux (libc) | x64          | ✔️ Yes                                                             |
+| Linux (libc) | x86          | ❌ No                                                              |
+| Linux (musl) | Any          | ❌ [No](https://github.com/pact-foundation/pact-net/issues/374)    |
+| OSX          | x64          | ✔️ Yes                                                             |
+| OSX          | ARM64 (M1/M2)| ✔️ Yes                                                             |
 
 ### Pact Specification
 
 | Version | Status     | [Spec] Compatibility | Install            |
 | ------- | ---------- | -------------------- | ------------------ |
-| 5.x     | Beta       | 2, 3, 4              | See [installation] |
-| 4.x     | Stable     | 2, 3                 | See [installation] |
+| 5.x     | Stable     | 2, 3, 4              | See [installation] |
+| 4.x     | Deprecated | 2, 3                 | See [installation] |
 | 3.x     | Deprecated | 2                    |                    |
 
 ## Roadmap
