@@ -3,11 +3,13 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using FluentAssertions;
 using Moq;
+using PactNet.Exceptions;
 using PactNet.Output.Xunit;
 using PactNet.Verifier;
 using PactNet.Verifier.Messaging;
@@ -86,6 +88,69 @@ namespace PactNet.Tests.Verifier.Messaging
 
             uri.Host.Should().Be("localhost");
             response.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
+        }
+
+        [Theory]
+        [InlineData("127.0.0.1")]
+        [InlineData("localhost")]
+        public async Task Start_WhenPrefixIsRegistered_RetriesAnotherPort(string occupiedHost)
+        {
+            using var freeSocket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            freeSocket.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+            int freePort = ((IPEndPoint)freeSocket.LocalEndPoint).Port;
+            int occupiedPort = FindFreePort();
+            using var occupiedListener = new HttpListener();
+            occupiedListener.Prefixes.Add($"http://{occupiedHost}:{occupiedPort}/pact-messages/");
+            occupiedListener.Start();
+
+            freeSocket.Close();
+            using var retryingProvider = new MessagingProvider(new PactVerifierConfig(), this.mockScenarios.Object);
+            Uri uri = retryingProvider.Start(Settings, new[] { occupiedPort, freePort });
+
+            uri.Port.Should().Be(freePort);
+            if (occupiedHost == "localhost")
+            {
+                using var firstPrefix = new HttpListener();
+                firstPrefix.Prefixes.Add($"http://127.0.0.1:{occupiedPort}/pact-messages/");
+                firstPrefix.Start();
+            }
+
+            using var handler = new HttpClientHandler { UseProxy = false };
+            using var retryClient = new HttpClient(handler) { BaseAddress = uri };
+            HttpResponseMessage response = await retryClient.DeleteAsync(string.Empty);
+            response.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
+        }
+
+        [Fact]
+        public void Start_WhenCandidatePortsAreExhausted_Throws()
+        {
+            int occupiedPort = FindFreePort();
+            using var occupiedListener = new HttpListener();
+            occupiedListener.Prefixes.Add($"http://127.0.0.1:{occupiedPort}/pact-messages/");
+            occupiedListener.Start();
+
+            using var retryingProvider = new MessagingProvider(new PactVerifierConfig(), this.mockScenarios.Object);
+            Action start = () => retryingProvider.Start(Settings, new[] { occupiedPort });
+
+            start.Should().Throw<PactFailureException>()
+                 .WithInnerException<InvalidOperationException>()
+                 .WithMessage("There are no available local ports to start the messaging provider");
+        }
+
+        [Fact]
+        public void Start_WhenPortIsInvalid_DoesNotRetry()
+        {
+            using var invalidProvider = new MessagingProvider(new PactVerifierConfig(), this.mockScenarios.Object);
+            Action start = () => invalidProvider.Start(Settings, new[] { 65536, FindFreePort() });
+
+            start.Should().Throw<PactFailureException>().WithInnerException<ArgumentOutOfRangeException>();
+        }
+
+        private static int FindFreePort()
+        {
+            using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+            socket.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+            return ((IPEndPoint)socket.LocalEndPoint).Port;
         }
 
         [Theory]

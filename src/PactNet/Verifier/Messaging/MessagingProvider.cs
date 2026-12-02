@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -54,7 +55,9 @@ namespace PactNet.Verifier.Messaging
         /// </summary>
         /// <param name="settings">Default JSON serializer settings</param>
         /// <returns>URI of the started service</returns>
-        public Uri Start(JsonSerializerOptions settings)
+        public Uri Start(JsonSerializerOptions settings) => this.Start(settings, null);
+
+        internal Uri Start(JsonSerializerOptions settings, IEnumerable<int> candidatePorts)
         {
             Guard.NotNull(settings, nameof(settings));
             if (!string.Equals(this.config.MessageProviderHost, "127.0.0.1", StringComparison.OrdinalIgnoreCase) &&
@@ -65,47 +68,70 @@ namespace PactNet.Verifier.Messaging
 
             this.defaultSettings = settings;
 
-            while (true)
+            try
             {
-                Uri uri;
-
-                try
+                foreach (int port in candidatePorts ?? FindUnusedPorts())
                 {
-                    int port = FindUnusedPort();
-                    uri = new UriBuilder("http", this.config.MessageProviderHost, port, "/pact-messages/").Uri;
-
+                    var uri = new UriBuilder("http", this.config.MessageProviderHost, port, "/pact-messages/").Uri;
                     this.config.WriteLine($"Starting messaging provider at {uri}");
 
-                    this.server = new HttpListener();
-                    this.server.Prefixes.Add(uri.AbsoluteUri);
-                    if (uri.Host != "localhost")
+                    var listener = new HttpListener();
+                    bool started = false;
+                    try
                     {
-                        this.server.Prefixes.Add($"http://localhost:{port}/pact-messages/");
+                        listener.Prefixes.Add(uri.AbsoluteUri);
+                        if (uri.Host != "localhost")
+                        {
+                            listener.Prefixes.Add($"http://localhost:{port}/pact-messages/");
+                        }
+
+                        listener.Start();
+                        started = true;
                     }
-                    this.server.Start();
-                }
-                catch (HttpListenerException e) when (e.Message == "Address already in use")
-                {
-                    // handle intermittent race condition, mostly on MacOS, where a port says it's unused but still throws when you try to use it
-                    this.config.WriteLine("Failed to start messaging provider as the port is already in use, retrying...");
-                    continue;
-                }
-                catch (Exception e)
-                {
-                    throw new PactFailureException("Unable to start the internal messaging server", e);
+                    catch (HttpListenerException e) when (IsAddressInUse(e))
+                    {
+                        this.config.WriteLine($"Failed to start messaging provider on port {port} as the address is already in use, retrying...");
+                        continue;
+                    }
+                    finally
+                    {
+                        if (!started)
+                        {
+                            listener.Close();
+                        }
+                    }
+
+                    this.server = listener;
+                    this.thread.Start();
+                    return uri;
                 }
 
-                this.thread.Start();
-                return uri;
+                throw new InvalidOperationException("There are no available local ports to start the messaging provider");
+            }
+            catch (Exception e)
+            {
+                throw new PactFailureException("Unable to start the internal messaging server", e);
             }
         }
 
+        private static bool IsAddressInUse(HttpListenerException exception)
+        {
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            {
+                return exception.ErrorCode == 183 || exception.ErrorCode == 10048;
+            }
+
+            // Unix HttpListener also reports duplicate, valid prefixes as HTTP 400.
+            return exception.ErrorCode == 400 ||
+                   (RuntimeInformation.IsOSPlatform(OSPlatform.Linux) && exception.ErrorCode == 98) ||
+                   (RuntimeInformation.IsOSPlatform(OSPlatform.OSX) && exception.ErrorCode == 48);
+        }
+
         /// <summary>
-        /// Find an unused port on which to host the messaging server
+        /// Find unused ports on which to host the messaging server
         /// </summary>
-        /// <returns>Unused port</returns>
-        /// <exception cref="InvalidOperationException">No local ports were available</exception>
-        private static int FindUnusedPort()
+        /// <returns>Unused ports</returns>
+        private static IEnumerable<int> FindUnusedPorts()
         {
             IPGlobalProperties properties = IPGlobalProperties.GetIPGlobalProperties();
 
@@ -114,15 +140,8 @@ namespace PactNet.Verifier.Messaging
                                                   .Concat(properties.GetActiveTcpConnections().Select(tcp => tcp.LocalEndPoint))
                                                   .Select(l => l.Port));
 
-            int port = Enumerable.Range(MinimumPort, (MaximumPort - MinimumPort))
-                                 .FirstOrDefault(port => !used.Contains(port));
-
-            if (port > 0)
-            {
-                return port;
-            }
-
-            throw new InvalidOperationException("There are no available local ports to start the messaging provider");
+            return Enumerable.Range(MinimumPort, MaximumPort - MinimumPort + 1)
+                             .Where(port => !used.Contains(port));
         }
 
         /// <summary>
