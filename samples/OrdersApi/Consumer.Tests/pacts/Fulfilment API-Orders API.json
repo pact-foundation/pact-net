@@ -218,6 +218,7 @@
         },
         "status": 200
       },
+      "transport": "http",
       "type": "Synchronous/HTTP"
     },
     {
