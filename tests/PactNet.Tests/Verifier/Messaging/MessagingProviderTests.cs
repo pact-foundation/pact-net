@@ -16,6 +16,7 @@ using Xunit.Abstractions;
 
 namespace PactNet.Tests.Verifier.Messaging
 {
+    [Collection("Messaging verifier")]
     public class MessagingProviderTests : IDisposable
     {
         private static readonly JsonSerializerOptions Settings = new JsonSerializerOptions
@@ -49,6 +50,59 @@ namespace PactNet.Tests.Verifier.Messaging
         public void Dispose()
         {
             this.provider.Dispose();
+        }
+
+        [Fact]
+        public void Start_UsesIpv4LoopbackAddress()
+        {
+            this.client.BaseAddress.Host.Should().Be("127.0.0.1");
+        }
+
+        [Fact]
+        public async Task HandleMessage_LocalhostHost_IsAccepted()
+        {
+            using var localhostClient = new HttpClient
+            {
+                BaseAddress = new UriBuilder(this.client.BaseAddress) { Host = "localhost" }.Uri
+            };
+
+            HttpResponseMessage response = await localhostClient.DeleteAsync(string.Empty);
+
+            response.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
+        }
+
+        [Fact]
+        public async Task Start_WithLocalhost_AcceptsRequests()
+        {
+            using var localhostProvider = new MessagingProvider(new PactVerifierConfig
+            {
+                MessageProviderHost = "localhost"
+            }, this.mockScenarios.Object);
+            Uri uri = localhostProvider.Start(Settings);
+            using var handler = new HttpClientHandler { UseProxy = false };
+            using var localhostClient = new HttpClient(handler) { BaseAddress = uri };
+
+            HttpResponseMessage response = await localhostClient.DeleteAsync(string.Empty);
+
+            uri.Host.Should().Be("localhost");
+            response.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("0.0.0.0")]
+        [InlineData("192.0.2.1")]
+        [InlineData("::1")]
+        public void Start_WithInvalidHost_Throws(string address)
+        {
+            using var invalidProvider = new MessagingProvider(new PactVerifierConfig
+            {
+                MessageProviderHost = address
+            }, this.mockScenarios.Object);
+
+            Action start = () => invalidProvider.Start(Settings);
+
+            start.Should().Throw<ArgumentException>();
         }
 
         [Fact]

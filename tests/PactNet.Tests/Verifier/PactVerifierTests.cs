@@ -5,6 +5,10 @@ using System.Text.Json;
 using FluentAssertions;
 using FluentAssertions.Extensions;
 using Moq;
+using PactNet.Drivers;
+using PactNet.Drivers.Http;
+using PactNet.Exceptions;
+using PactNet.Interop;
 using PactNet.Output.Xunit;
 using PactNet.Verifier;
 using PactNet.Verifier.Messaging;
@@ -65,11 +69,27 @@ namespace PactNet.Tests.Verifier
                 var settings = new JsonSerializerOptions();
                 this.mockMessaging
                     .Setup(m => m.Start(settings))
-                    .Returns(new Uri("https://localhost:1234/pact-messaging/"));
+                    .Returns(new Uri("http://127.0.0.1:1234/pact-messaging/"));
 
                 this.verifier.WithMessages(_ => { }, settings);
 
-                this.mockProvider.Verify(p => p.SetProviderInfo("Provider", "message", "localhost", 1234, "/pact-messaging/"));
+                this.mockProvider.Verify(p => p.SetProviderInfo("Provider", "http", "127.0.0.1", 1234, "/"));
+                this.mockProvider.Verify(p => p.AddTransport("message", 1234, "/pact-messaging/", null));
+            }
+
+            [Fact]
+            public void WithMessages_BeforeHttpEndpoint_ResetsProviderInfoAndRestoresMessageTransport()
+            {
+                this.mockMessaging
+                    .Setup(m => m.Start(It.IsAny<JsonSerializerOptions>()))
+                    .Returns(new Uri("http://127.0.0.1:1234/pact-messaging/"));
+
+                this.verifier
+                    .WithMessages(_ => { })
+                    .WithHttpEndpoint(new Uri("http://localhost:8080/base/path"));
+
+                this.mockProvider.Verify(p => p.SetProviderInfo("Provider", "http", "localhost", 8080, "/base/path"));
+                this.mockProvider.Verify(p => p.AddTransport("message", 1234, "/pact-messaging/", null), Times.Exactly(2));
             }
 
             [Fact]
@@ -266,6 +286,151 @@ namespace PactNet.Tests.Verifier
                 // assert
                 this.mockProvider.Verify();
             }
+        }
+    }
+
+    [Collection("Messaging verifier")]
+    public class MessagingVerifierIntegrationTests
+    {
+        private readonly ITestOutputHelper output;
+
+        public MessagingVerifierIntegrationTests(ITestOutputHelper output)
+        {
+            this.output = output;
+        }
+
+        [Theory]
+        [InlineData("127.0.0.1", "127.0.0.1", 0)]
+        [InlineData("127.0.0.1", "127.0.0.1", 1)]
+        [InlineData("127.0.0.1", "127.0.0.1", 2)]
+        [InlineData("127.0.0.1", "localhost", 1)]
+        [InlineData("localhost", "localhost", 0)]
+        [InlineData("localhost", "localhost", 1)]
+        [InlineData("localhost", "localhost", 2)]
+        public void VerifyMessages_UsesConfiguredTransport(string messageHost, string httpHost, int httpEndpointOrder)
+        {
+            this.VerifyMessages(messageHost, httpHost, httpEndpointOrder, 42);
+        }
+
+        [Theory]
+        [InlineData("127.0.0.1", "127.0.0.1", 0)]
+        [InlineData("127.0.0.1", "127.0.0.1", 1)]
+        [InlineData("127.0.0.1", "127.0.0.1", 2)]
+        [InlineData("127.0.0.1", "localhost", 1)]
+        [InlineData("localhost", "localhost", 0)]
+        [InlineData("localhost", "localhost", 1)]
+        [InlineData("localhost", "localhost", 2)]
+        public void VerifyMessages_WithMismatchedContent_Fails(string messageHost, string httpHost, int httpEndpointOrder)
+        {
+            Action verify = () => this.VerifyMessages(messageHost, httpHost, httpEndpointOrder, 41);
+
+            verify.Should().Throw<PactVerificationFailedException>();
+        }
+
+        [Fact]
+        public void VerifyMessages_MixedPactWithoutHttpEndpoint_Fails()
+        {
+            using var verifier = new PactVerifier("provider", new PactVerifierConfig
+            {
+                Outputters = new[] { new XunitOutput(this.output) }
+            });
+
+            verifier.WithMessages(scenarios => scenarios.Add("an event", () => new { foo = 42 }));
+
+            Action verify = () => verifier.WithFileSource(new FileInfo("data/v4-message-only-verification.json")).Verify();
+
+            verify.Should().Throw<PactVerificationFailedException>();
+        }
+
+        [Theory]
+        [InlineData(42, true)]
+        [InlineData(41, false)]
+        public void VerifyMessages_MixedPactFilteredToMessage_VerifiesContent(int content, bool expectedSuccess)
+        {
+            using var verifier = new PactVerifier("provider", new PactVerifierConfig
+            {
+                Outputters = new[] { new XunitOutput(this.output) }
+            });
+
+            verifier.WithMessages(scenarios => scenarios.Add("an event", () => new { foo = content }));
+
+            Action verify = () => verifier.WithFileSource(new FileInfo("data/v4-message-only-verification.json"))
+                                          .WithFilter("^an event$")
+                                          .Verify();
+
+            if (expectedSuccess)
+            {
+                verify.Should().NotThrow();
+            }
+            else
+            {
+                verify.Should().Throw<PactVerificationFailedException>();
+            }
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void VerifyMixedPact_WithHttpEndpoint_VerifiesBothInteractions(bool messagesFirst)
+        {
+            IHttpPactDriver pact = new PactDriver().NewHttpPact("consumer", "provider", PactSpecification.V3);
+            IHttpInteractionDriver interaction = pact.NewHttpInteraction("an HTTP request");
+            interaction.WithRequest("POST", "/");
+            interaction.WithRequestBody("application/json", @"{""description"":""an event""}");
+            interaction.WithResponseStatus(200);
+            interaction.WithResponseHeader("Content-Type", "application/json", 0);
+            interaction.WithResponseBody("application/json", @"{""foo"":42}");
+            using IMockServerDriver server = pact.CreateMockServer("127.0.0.1", null, false, "http");
+            using var verifier = new PactVerifier("provider", new PactVerifierConfig
+            {
+                Outputters = new[] { new XunitOutput(this.output) }
+            });
+
+            if (!messagesFirst)
+            {
+                verifier.WithHttpEndpoint(server.Uri);
+            }
+
+            verifier.WithMessages(scenarios => scenarios.Add("an event", () => new { foo = 42 }));
+
+            if (messagesFirst)
+            {
+                verifier.WithHttpEndpoint(server.Uri);
+            }
+
+            verifier.WithFileSource(new FileInfo("data/v4-message-only-verification.json")).Verify();
+            server.MockServerMismatches().Should().Be("[]");
+        }
+
+        private void VerifyMessages(string messageHost, string httpHost, int httpEndpointOrder, int content)
+        {
+            using var verifier = new PactVerifier("NativeDriverTests-Producer", new PactVerifierConfig
+            {
+                MessageProviderHost = messageHost,
+                Outputters = new[] { new XunitOutput(this.output) }
+            });
+
+            var httpUri = new UriBuilder("http", httpHost, 1234).Uri;
+            if (httpEndpointOrder == 1)
+            {
+                verifier.WithHttpEndpoint(httpUri);
+            }
+
+            verifier.WithMessages(scenarios =>
+            {
+                scenarios.Add("changed description", builder =>
+                {
+                    builder.WithMetadata(new { foo = "bar", contentType = "application/json" })
+                           .WithContent(() => new { foo = content });
+                });
+            });
+
+            if (httpEndpointOrder == 2)
+            {
+                verifier.WithHttpEndpoint(httpUri);
+            }
+
+            verifier.WithFileSource(new FileInfo("data/v3-message-integration.json")).Verify();
         }
     }
 }
