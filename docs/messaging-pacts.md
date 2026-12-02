@@ -215,3 +215,26 @@ matchers. `WithReference` links the interaction to an external resource such as 
 written to the pact under `comments.references.{group}.{name}`.
 
 As with fire-and-forget messages, a pact file is written to disk once all consumer tests have passed
+
+Troubleshooting
+--------------
+
+The internal messaging provider uses IPv4 loopback (`127.0.0.1`) by default.
+In an IPv6-only environment where `localhost` resolves to IPv6 loopback,
+configure it when creating the verifier:
+
+```csharp
+var verifier = new PactVerifier("Stock Event Producer", new PactVerifierConfig
+{
+    MessageProviderHost = "localhost"
+});
+```
+
+Only `127.0.0.1` and `localhost` are supported. IPv6 literals are not supported
+by `HttpListener` on Unix. When verifying HTTP and messages together, the native
+verifier uses the HTTP endpoint's host for message requests as well. Use
+`localhost` or the configured loopback address for the HTTP endpoint; with
+`MessageProviderHost = "localhost"`, use `localhost` for the HTTP endpoint too.
+If a v4 pact contains both message & HTTP interactions, configure `WithHttpEndpoint`. The `/pact-messages/` path is reserved for the message
+proxy; an HTTP interaction targeting that path can be routed to the message
+handler when no HTTP endpoint is configured.

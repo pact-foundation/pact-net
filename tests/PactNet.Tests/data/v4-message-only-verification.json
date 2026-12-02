@@ -1,0 +1,58 @@
+{
+  "consumer": {
+    "name": "consumer"
+  },
+  "provider": {
+    "name": "provider"
+  },
+  "metadata": {
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "interactions": [
+    {
+      "description": "an HTTP request",
+      "type": "Synchronous/HTTP",
+      "transport": "http",
+      "request": {
+        "method": "POST",
+        "path": "/",
+        "headers": {
+          "Content-Type": ["application/json"]
+        },
+        "body": {
+          "content": {
+            "description": "an event"
+          },
+          "contentType": "application/json",
+          "encoded": false
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": ["application/json"]
+        },
+        "body": {
+          "content": {
+            "foo": 42
+          },
+          "contentType": "application/json",
+          "encoded": false
+        }
+      }
+    },
+    {
+      "description": "an event",
+      "type": "Asynchronous/Messages",
+      "contents": {
+        "content": {
+          "foo": 42
+        },
+        "contentType": "application/json",
+        "encoded": false
+      }
+    }
+  ]
+}

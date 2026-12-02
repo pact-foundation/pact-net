@@ -14,6 +14,12 @@ namespace PactNet.Verifier
         public PactLogLevel LogLevel { get; set; } = PactLogLevel.Information;
 
         /// <summary>
+        /// Host used by the internal messaging provider: "127.0.0.1" (the default) or "localhost".
+        /// Use "localhost" for environments where it resolves to IPv6 loopback.
+        /// </summary>
+        public string MessageProviderHost { get; set; } = "127.0.0.1";
+
+        /// <summary>
         /// Log outputs
         /// </summary>
         public IEnumerable<IOutput> Outputters { get; set; } = new List<IOutput>
