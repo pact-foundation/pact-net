@@ -1,0 +1,78 @@
+{
+  "consumer": {
+    "name": "v4-array-contains-consumer"
+  },
+  "interactions": [
+    {
+      "description": "A request for strings",
+      "pending": false,
+      "request": {
+        "method": "GET",
+        "path": "/api/list/insert-or-update"
+      },
+      "response": {
+        "body": {
+          "content": [
+            {
+              "Content": {
+                "Name": "Name 1"
+              },
+              "Type": 0
+            },
+            {
+              "Content": {
+                "Name": "Name 2"
+              },
+              "Type": 1
+            }
+          ],
+          "contentType": "application/json",
+          "encoded": false
+        },
+        "headers": {
+          "Content-Type": [
+            "application/json"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "arrayContains",
+                  "variants": [
+                    {
+                      "index": 0,
+                      "rules": {}
+                    },
+                    {
+                      "index": 1,
+                      "rules": {}
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      },
+      "transport": "http",
+      "type": "Synchronous/HTTP"
+    }
+  ],
+  "metadata": {
+    "pactRust": {
+      "ffi": "0.5.13",
+      "mockserver": "2.2.7",
+      "models": "1.3.18"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    }
+  },
+  "provider": {
+    "name": "v4-array-contains-provider"
+  }
+}

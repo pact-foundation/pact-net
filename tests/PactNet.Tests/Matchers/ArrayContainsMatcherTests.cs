@@ -16,7 +16,12 @@ public class ArrayContainsMatcherTests
 
     public ArrayContainsMatcherTests()
     {
-        pactBuilder = Pact.V4("Some Consumer", "Some Producer")
+        var config = new PactConfig
+        {
+            PactDir = "../../../data",
+        };
+        
+        pactBuilder = Pact.V4("v4-array-contains-consumer", "v4-array-contains-provider", config)
             .WithHttpInteractions();
     }
 
