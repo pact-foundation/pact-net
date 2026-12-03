@@ -125,7 +125,7 @@ jobs:
             ${{ matrix.distro }} \
             -c '${{ steps.docker_commands.outputs.deps }} \
             curl --proto '=https' --tlsv1.2 -LsSf https://d.pactflow.io/pact/install.sh | sh && \
-            pact plugin install --yes protobuf --version 0.8.0 && \
+            $HOME/.pact/bin/pact plugin install --yes protobuf --version 0.8.0 && \
             build/download-native-libs.sh && \
             dotnet restore && dotnet build --no-restore && \
             dotnet test --no-build --verbosity normal'      
