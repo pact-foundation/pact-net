@@ -45,7 +45,8 @@ download_native() {
     if [[ "$OSTYPE" == "darwin"* ]]; then
         sed '/^$/d' "$src_sha" | shasum -a 256 --check --quiet -
     else
-        sed '/^$/d' "$src_sha" | sha256sum -c "$src_sha" > /dev/null
+        # GNU coreutils and BusyBox (Alpine) both accept plain -c on a file
+        sed -i '/^$/d' "$src_sha" && sha256sum -c "$src_sha"
     fi
 
     echo -e "${GREEN}OK${CLEAR}"
