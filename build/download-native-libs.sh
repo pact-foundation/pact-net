@@ -45,7 +45,8 @@ download_native() {
     if [[ "$OSTYPE" == "darwin"* ]]; then
         sed '/^$/d' "$src_sha" | shasum -a 256 --check --quiet -
     else
-        sed '/^$/d' "$src_sha" | sha256sum --check --quiet -
+        # GNU coreutils and BusyBox (Alpine) both accept plain -c on a file
+        sed -i '/^$/d' "$src_sha" && sha256sum -c "$src_sha"
     fi
 
     echo -e "${GREEN}OK${CLEAR}"
@@ -72,14 +73,20 @@ extract_zip() {
         unzip -q -o "$1" -d "$2"
     elif command -v 7z > /dev/null; then
         7z x -y -o"$2" "$1" > /dev/null
-    else
+    elif tar --version 2>/dev/null | grep -q bsdtar; then
         tar -xf "$1" -C "$2"
+    else
+        echo "error: unzip (or 7z/bsdtar) is required to extract $1" >&2
+        exit 1
     fi
 }
 
 download_native "windows" "x86_64" "x86_64-pc-windows-msvc" "zip" "pact_ffi.dll"
+download_native "windows" "aarch64" "aarch64-pc-windows-msvc" "zip" "pact_ffi.dll"
 download_native "linux" "x86_64" "x86_64-unknown-linux-gnu" "tar.xz" "libpact_ffi.so"
 download_native "linux" "aarch64" "aarch64-unknown-linux-gnu" "tar.xz" "libpact_ffi.so"
+download_native "linux" "x86_64-musl" "x86_64-unknown-linux-musl" "tar.xz" "libpact_ffi.so"
+download_native "linux" "aarch64-musl" "aarch64-unknown-linux-musl" "tar.xz" "libpact_ffi.so"
 download_native "macos" "x86_64" "x86_64-apple-darwin" "tar.xz" "libpact_ffi.dylib"
 download_native "macos" "aarch64" "aarch64-apple-darwin" "tar.xz" "libpact_ffi.dylib"
 
