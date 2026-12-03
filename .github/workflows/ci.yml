@@ -87,8 +87,54 @@ jobs:
           name: nupkgs
           path: ./dist/*.*
 
+  build-dotnet-containers:
+    runs-on: ubuntu-latest
+    name: ${{ matrix.os }}-${{ matrix.distro }}-build-dotnet-container
+    strategy:
+      fail-fast: false
+      matrix:
+        os: 
+          - ubuntu-24.04
+          - ubuntu-24.04-arm
+        distro:
+          - "mcr.microsoft.com/dotnet/sdk:8.0"
+          - "mcr.microsoft.com/dotnet/sdk:8.0-alpine3.22"
+          - "mcr.microsoft.com/dotnet/sdk:8.0-alpine3.23"
+          - "mcr.microsoft.com/dotnet/sdk:8.0-alpine3.24"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Docker dependencies
+        id: docker_commands
+        shell: bash
+        run: |
+          if [[ ${{ matrix.distro }} == *"alpine"* ]]; then
+            echo "deps=export PROTOBUF_PROTOC=/usr/bin/protoc && export GRPC_PROTOC_PLUGIN=/usr/bin/grpc_csharp_plugin && apk add --no-cache grpc-plugins curl bash gzip && " >> "$GITHUB_OUTPUT"
+          else
+            echo "deps=apt-get update && apt-get install -y --no-install-recommends unzip xz-utils && " >> "$GITHUB_OUTPUT"
+          fi
+  
+      - name: Restore, Build & Test
+        run: |
+          docker run \
+            --rm \
+            -v $(pwd):/${{ github.workspace }} \
+            -w ${{ github.workspace }} \
+            --entrypoint /bin/sh \
+            ${{ matrix.distro }} \
+            -c '${{ steps.docker_commands.outputs.deps }} \
+            curl --proto '=https' --tlsv1.2 -LsSf https://d.pactflow.io/pact/install.sh | sh && \
+            $HOME/.pact/bin/pact plugin install --yes protobuf --version 0.8.0 && \
+            build/download-native-libs.sh && \
+            dotnet restore && dotnet build --no-restore && \
+            dotnet test --no-build --verbosity normal'      
+
   release:
-    needs: build-dotnet
+    needs: [
+      build-dotnet,
+      build-dotnet-containers
+      ]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     environment: nuget
