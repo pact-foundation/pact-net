@@ -110,7 +110,7 @@ jobs:
         shell: bash
         run: |
           if [[ ${{ matrix.distro }} == *"alpine"* ]]; then
-            echo "deps=apk add --no-cache curl bash gzip && " >> "$GITHUB_OUTPUT"
+            echo "deps=export PROTOBUF_PROTOC=/usr/bin/protoc && export GRPC_PROTOC_PLUGIN=/usr/bin/grpc_csharp_plugin && apk add --no-cache grpc-plugins curl bash gzip && " >> "$GITHUB_OUTPUT"
           else
             echo "deps=apt-get update && apt-get install -y --no-install-recommends unzip xz-utils && " >> "$GITHUB_OUTPUT"
           fi
